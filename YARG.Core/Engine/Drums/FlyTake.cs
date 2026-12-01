@@ -70,6 +70,40 @@ namespace YARG.Core.Engine.Drums
         public static FlyTake Empty => new FlyTake(new List<Strike>());
 
         /// <summary>
+        /// The fly pad a chart note cues, as an index into <see cref="PadNames"/>, or -1 for a pad the fly has no leg for.
+        /// A cymbal cues the leg of its color, and a five-lane orange cues green, as fly-brain's charts.py reads the charts the fly trained on.
+        /// </summary>
+        public static int FromChartPad(DrumsEngineParameters.DrumMode mode, int pad)
+        {
+            if (mode == DrumsEngineParameters.DrumMode.FiveLane)
+            {
+                return (FiveLaneDrumPad) pad switch
+                {
+                    FiveLaneDrumPad.Kick   => 0,
+                    FiveLaneDrumPad.Red    => 1,
+                    FiveLaneDrumPad.Yellow => 2,
+                    FiveLaneDrumPad.Blue   => 3,
+                    FiveLaneDrumPad.Orange => 4,
+                    FiveLaneDrumPad.Green  => 4,
+                    _                      => -1,
+                };
+            }
+
+            return (FourLaneDrumPad) pad switch
+            {
+                FourLaneDrumPad.Kick         => 0,
+                FourLaneDrumPad.RedDrum      => 1,
+                FourLaneDrumPad.YellowDrum   => 2,
+                FourLaneDrumPad.YellowCymbal => 2,
+                FourLaneDrumPad.BlueDrum     => 3,
+                FourLaneDrumPad.BlueCymbal   => 3,
+                FourLaneDrumPad.GreenDrum    => 4,
+                FourLaneDrumPad.GreenCymbal  => 4,
+                _                            => -1,
+            };
+        }
+
+        /// <summary>
         /// The chart pad a fly pad name strikes in the given drum mode.
         /// </summary>
         public static int ToChartPad(DrumsEngineParameters.DrumMode mode, string pad)

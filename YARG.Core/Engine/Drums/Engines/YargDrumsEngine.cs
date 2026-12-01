@@ -199,16 +199,32 @@ namespace YARG.Core.Engine.Drums.Engines
         /// </summary>
         public FlyTake? FlyTake { get; set; }
 
+        /// <summary>
+        /// When set on a bot engine, the bot plays the strikes this fruit fly makes as the song runs. It takes the place of <see cref="FlyTake"/>.
+        /// </summary>
+        public IFlyStrikes? FlyStrikes { get; set; }
+
         private int _flyStrikeIndex;
 
         public override void Reset(bool keepCurrentButtons = false)
         {
             _flyStrikeIndex = 0;
+            FlyStrikes?.Restart();
             base.Reset(keepCurrentButtons);
         }
 
         protected override void UpdateBot(double time)
         {
+            if (IsBot && FlyStrikes is { } fly)
+            {
+                while (fly.TryNext(time, out int flyPad))
+                {
+                    StrikeAsFly(FlyTake.PadNames[flyPad]);
+                }
+
+                return;
+            }
+
             if (IsBot && FlyTake is { } take)
             {
                 ReplayFlyTake(take, time);
@@ -241,14 +257,19 @@ namespace YARG.Core.Engine.Drums.Engines
         {
             while (_flyStrikeIndex < take.Strikes.Count && take.Strikes[_flyStrikeIndex].Time <= time)
             {
-                int pad = FlyTake.ToChartPad(EngineParameters.Mode, take.Strikes[_flyStrikeIndex].Pad);
+                StrikeAsFly(take.Strikes[_flyStrikeIndex].Pad);
                 _flyStrikeIndex++;
-
-                Action = ConvertPadToAction(EngineParameters.Mode, pad);
-                PadHit = pad;
-                SubmitLaneNote(pad);
-                CheckForNoteHit();
             }
+        }
+
+        private void StrikeAsFly(string flyPad)
+        {
+            int pad = FlyTake.ToChartPad(EngineParameters.Mode, flyPad);
+
+            Action = ConvertPadToAction(EngineParameters.Mode, pad);
+            PadHit = pad;
+            SubmitLaneNote(pad);
+            CheckForNoteHit();
         }
 
         private void ResetPadState()
