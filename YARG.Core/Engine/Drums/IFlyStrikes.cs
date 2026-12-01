@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace YARG.Core.Engine.Drums
 {
     /// <summary>
@@ -15,5 +17,10 @@ namespace YARG.Core.Engine.Drums
         /// Hands over the fly's next strike at or before <paramref name="time"/> (seconds of song), as an index into <see cref="FlyTake.PadNames"/>.
         /// </summary>
         bool TryNext(double time, out int pad);
+
+        /// <summary>
+        /// Adds to <paramref name="times"/> the time of every strike the fly has made and not handed over, up to <paramref name="upTo"/>, so the engine can judge each at its own time and not at the end of a frame.
+        /// </summary>
+        void PendingTimes(double upTo, List<double> times);
     }
 }

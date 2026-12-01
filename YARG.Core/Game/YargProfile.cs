@@ -21,7 +21,7 @@ namespace YARG.Core.Game
 
         public bool IsBot;
 
-        // A fruit fly is a bot that replays a fly-brain simulation's cached take instead of playing perfectly.
+        // A fruit fly is a bot that plays as a fly-brain simulation does instead of playing perfectly: live from the fly's brain, or from a cached take when the brain is not on disk.
         public bool IsFruitFly;
 
         public GameMode GameMode;

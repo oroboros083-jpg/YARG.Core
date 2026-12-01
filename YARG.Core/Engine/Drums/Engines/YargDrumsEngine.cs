@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using YARG.Core.Chart;
 using YARG.Core.Input;
 using YARG.Core.Logging;
@@ -205,6 +206,38 @@ namespace YARG.Core.Engine.Drums.Engines
         public IFlyStrikes? FlyStrikes { get; set; }
 
         private int _flyStrikeIndex;
+        private readonly List<double> _flyStrikeTimes = new();
+
+        // A frame at 60 fps is 17 ms of a hit window some 140 ms wide, so a strike judged at the frame's end can miss a note it was in time for. Each strike gets an update of its own.
+        protected override void GenerateQueuedUpdates(double nextTime)
+        {
+            base.GenerateQueuedUpdates(nextTime);
+            if (!IsBot)
+            {
+                return;
+            }
+
+            _flyStrikeTimes.Clear();
+            if (FlyStrikes is { } fly)
+            {
+                fly.PendingTimes(nextTime, _flyStrikeTimes);
+            }
+            else if (FlyTake is { } take)
+            {
+                for (int i = _flyStrikeIndex; i < take.Strikes.Count && take.Strikes[i].Time <= nextTime; i++)
+                {
+                    _flyStrikeTimes.Add(take.Strikes[i].Time);
+                }
+            }
+
+            foreach (double time in _flyStrikeTimes)
+            {
+                if (time > CurrentTime)
+                {
+                    QueueUpdateTime(time, "Fly Strike");
+                }
+            }
+        }
 
         public override void Reset(bool keepCurrentButtons = false)
         {
@@ -219,7 +252,7 @@ namespace YARG.Core.Engine.Drums.Engines
             {
                 while (fly.TryNext(time, out int flyPad))
                 {
-                    StrikeAsFly(FlyTake.PadNames[flyPad]);
+                    StrikeAsFly(flyPad);
                 }
 
                 return;
@@ -257,14 +290,35 @@ namespace YARG.Core.Engine.Drums.Engines
         {
             while (_flyStrikeIndex < take.Strikes.Count && take.Strikes[_flyStrikeIndex].Time <= time)
             {
-                StrikeAsFly(take.Strikes[_flyStrikeIndex].Pad);
+                StrikeAsFly(Array.IndexOf(FlyTake.PadNames, take.Strikes[_flyStrikeIndex].Pad));
                 _flyStrikeIndex++;
             }
         }
 
-        private void StrikeAsFly(string flyPad)
+        private void StrikeAsFly(int flyPad)
         {
-            int pad = FlyTake.ToChartPad(EngineParameters.Mode, flyPad);
+            int pad = FlyTake.ToChartPad(EngineParameters.Mode, FlyTake.PadNames[flyPad]);
+
+            // The fly has one leg for each color, so its strike lands on the pad of that color the chart asks for now: the cymbal or the tom, the orange or the green. With no such note in the window it lands on the tom, or on green.
+            bool looking = true;
+            for (int i = NoteIndex; looking && i < Notes.Count; i++)
+            {
+                foreach (var note in Notes[i].AllNotes)
+                {
+                    if (!IsNoteInWindow(note))
+                    {
+                        looking = false;
+                        break;
+                    }
+
+                    if (!note.WasHit && !note.WasMissed && FlyTake.FromChartPad(EngineParameters.Mode, note.Pad) == flyPad)
+                    {
+                        pad = note.Pad;
+                        looking = false;
+                        break;
+                    }
+                }
+            }
 
             Action = ConvertPadToAction(EngineParameters.Mode, pad);
             PadHit = pad;
